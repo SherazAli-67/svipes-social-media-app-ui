@@ -10,6 +10,7 @@ import 'package:svipes_social_app/core/asset_res.dart';
 import 'package:svipes_social_app/core/models/post_model.dart';
 import 'package:svipes_social_app/core/models/story_model.dart';
 import 'package:svipes_social_app/presentation/providers/home_provider.dart';
+import 'package:svipes_social_app/presentation/widgets/bounce_tap.dart';
 import 'package:svipes_social_app/presentation/widgets/double_tap_heart_overlay.dart';
 import 'package:svipes_social_app/presentation/widgets/gradient_avatar.dart';
 import 'package:svipes_social_app/routing/router.dart';
@@ -26,8 +27,55 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _HomeView extends StatelessWidget {
+class _HomeView extends StatefulWidget {
   const _HomeView();
+
+  @override
+  State<_HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<_HomeView> with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final Animation<double> _headerFade;
+  late final Animation<Offset> _headerSlide;
+  late final Animation<double> _feedFade;
+  late final Animation<Offset> _feedSlide;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: NumberConstant.screenEntranceDurationMs),
+    );
+    _headerFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0, 0.55, curve: Curves.easeOut),
+    );
+    _headerSlide = Tween<Offset>(begin: const Offset(0, -0.12), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0, 0.55, curve: Curves.easeOutCubic),
+      ),
+    );
+    _feedFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.25, 1, curve: Curves.easeOut),
+    );
+    _feedSlide = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.25, 1, curve: Curves.easeOutCubic),
+      ),
+    );
+    _entranceController.forward();
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,13 +83,33 @@ class _HomeView extends StatelessWidget {
       backgroundColor: AppColors.black,
       body: Column(
         children: [
-          _buildHeader(context),
+          FadeTransition(
+            opacity: _headerFade,
+            child: SlideTransition(
+              position: _headerSlide,
+              child: _buildHeader(context),
+            ),
+          ),
           Expanded(
-            child: ListView.separated(
-              padding: .fromLTRB(NumberConstant.horizontalPadding, NumberConstant.feedSpacing, NumberConstant.horizontalPadding, 24),
-              itemCount: context.watch<HomeProvider>().posts.length,
-              separatorBuilder: (_, _) => const SizedBox(height: NumberConstant.feedSpacing),
-              itemBuilder: (context, index) => _PostCard(index: index),
+            child: FadeTransition(
+              opacity: _feedFade,
+              child: SlideTransition(
+                position: _feedSlide,
+                child: ListView.separated(
+                  padding: .fromLTRB(
+                    NumberConstant.horizontalPadding,
+                    NumberConstant.feedSpacing,
+                    NumberConstant.horizontalPadding,
+                    24,
+                  ),
+                  itemCount: context.watch<HomeProvider>().posts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: NumberConstant.feedSpacing),
+                  itemBuilder: (context, index) => _StaggeredEntrance(
+                    index: index,
+                    child: _PostCard(index: index),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
@@ -57,14 +125,13 @@ class _HomeView extends StatelessWidget {
         borderRadius: .vertical(bottom: Radius.circular(NumberConstant.headerBottomRadius)),
       ),
       child: Padding(
-        padding: .fromLTRB(NumberConstant.horizontalPadding, 12+52, NumberConstant.horizontalPadding, 16),
+        padding: .fromLTRB(NumberConstant.horizontalPadding, 12 + 52, NumberConstant.horizontalPadding, 16),
         child: Column(
           spacing: NumberConstant.headerContentSpacing,
           children: [
             Row(
               mainAxisAlignment: .spaceBetween,
               children: [
-                //icLogo
                 SvgPicture.asset(AssetRes.icLogo),
                 _buildNotificationPill(),
               ],
@@ -86,19 +153,23 @@ class _HomeView extends StatelessWidget {
       child: Row(
         mainAxisSize: .min,
         children: [
-          Padding(
+          BounceTap(
+            onTap: () {},
+            child: Padding(
               padding: .symmetric(horizontal: 14, vertical: 10),
-              //icNotification
-              child: SvgPicture.asset(AssetRes.icNotification)
+              child: SvgPicture.asset(AssetRes.icNotification),
+            ),
           ),
-          Container(
+          BounceTap(
+            onTap: () {},
+            child: Container(
               decoration: BoxDecoration(
                 color: AppColors.white,
                 borderRadius: .circular(26),
               ),
               padding: .symmetric(horizontal: 18, vertical: 10),
-              //icMessage
-              child: SvgPicture.asset(AssetRes.icMessage)
+              child: SvgPicture.asset(AssetRes.icMessage),
+            ),
           ),
         ],
       ),
@@ -112,39 +183,97 @@ class _HomeView extends StatelessWidget {
         scrollDirection: .horizontal,
         itemCount: AppData.stories.length,
         separatorBuilder: (_, _) => const SizedBox(width: NumberConstant.storyGap),
-        itemBuilder: (context, index) => _buildStoryItem(AppData.stories[index]),
+        itemBuilder: (context, index) => _StoryItem(story: AppData.stories[index]),
       ),
     );
   }
+}
 
-  Widget _buildStoryItem(StoryModel story) {
-    return Column(
-      spacing: NumberConstant.storiesLabelSpacing,
-      children: [
-        story.isAddStory
-            ? Container(
-          decoration: BoxDecoration(
-            shape: .circle,
-            border: .all(color: AppColors.white33, width: NumberConstant.storyBorderWidth),
-          ),
-          padding: .all(7),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.white1A,
-              shape: .circle,
-            ),
-            padding: .symmetric(horizontal: 18, vertical: 18),
-            child: SvgPicture.asset(AssetRes.icAdd),
-            //icAdd
-          ),
-        )
-            : GradientAvatar(image: story.image!, size: 64),
-        //story.name
-        Text(story.name, style: AppTextStyles.storyLabel),
-      ],
+class _StaggeredEntrance extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggeredEntrance({required this.index, required this.child});
+
+  @override
+  State<_StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<_StaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
     );
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.1), end: Offset.zero).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    final delay = Duration(milliseconds: NumberConstant.feedStaggerDelayMs * widget.index);
+    Future<void>.delayed(delay, () {
+      if (mounted) _controller.forward();
+    });
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: _slide,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _StoryItem extends StatelessWidget {
+  final StoryModel story;
+
+  const _StoryItem({required this.story});
+
+  @override
+  Widget build(BuildContext context) {
+    return BounceTap(
+      onTap: () {},
+      child: Column(
+        spacing: NumberConstant.storiesLabelSpacing,
+        children: [
+          story.isAddStory
+              ? Container(
+                  decoration: BoxDecoration(
+                    shape: .circle,
+                    border: .all(color: AppColors.white33, width: NumberConstant.storyBorderWidth),
+                  ),
+                  padding: .all(7),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.white1A,
+                      shape: .circle,
+                    ),
+                    padding: .symmetric(horizontal: 18, vertical: 18),
+                    child: SvgPicture.asset(AssetRes.icAdd),
+                  ),
+                )
+              : GradientAvatar(image: story.image!, size: 64),
+          Text(story.name, style: AppTextStyles.storyLabel),
+        ],
+      ),
+    );
+  }
 }
 
 class _PostCard extends StatefulWidget {
@@ -158,10 +287,30 @@ class _PostCard extends StatefulWidget {
 
 class _PostCardState extends State<_PostCard> {
   final GlobalKey<DoubleTapHeartOverlayState> _heartKey = GlobalKey();
+  bool _likePulse = false;
+  bool _savePulse = false;
+
+  Future<void> _runPulse(void Function(bool) setPulse) async {
+    setPulse(true);
+    await Future<void>.delayed(const Duration(milliseconds: NumberConstant.actionPulseDurationMs));
+    if (!mounted) return;
+    setPulse(false);
+  }
 
   void _onDoubleTap() {
     context.read<HomeProvider>().likeIfNeeded(widget.index);
     _heartKey.currentState?.play();
+    _runPulse((v) => setState(() => _likePulse = v));
+  }
+
+  void _onLikeTap() {
+    context.read<HomeProvider>().toggleLike(widget.index);
+    _runPulse((v) => setState(() => _likePulse = v));
+  }
+
+  void _onSaveTap() {
+    context.read<HomeProvider>().toggleSave(widget.index);
+    _runPulse((v) => setState(() => _savePulse = v));
   }
 
   @override
@@ -170,6 +319,7 @@ class _PostCardState extends State<_PostCard> {
     final post = provider.posts[widget.index];
     final page = provider.carouselIndex(widget.index);
     final liked = provider.isLiked(widget.index);
+    final saved = provider.isSaved(widget.index);
 
     return GestureDetector(
       onTap: () => context.go('${NamedRoutes.home.routeName}/${NamedRoutes.reels.routeName}'),
@@ -208,11 +358,19 @@ class _PostCardState extends State<_PostCard> {
                         ),
                       ],
                     ),
-                    GestureDetector(
-                      onTap: () => context.read<HomeProvider>().toggleSave(widget.index),
-                      child: Padding(
-                        padding: .all(8),
-                        child: SvgPicture.asset(AssetRes.icSave),
+                    BounceTap(
+                      onTap: _onSaveTap,
+                      child: AnimatedScale(
+                        scale: _savePulse ? NumberConstant.actionPulseScale : 1,
+                        duration: const Duration(milliseconds: NumberConstant.actionPulseDurationMs),
+                        curve: Curves.easeOut,
+                        child: Padding(
+                          padding: .all(8),
+                          child: SvgPicture.asset(
+                            AssetRes.icSave,
+                            colorFilter: saved ? .mode(AppColors.accentCoral, .srcIn) : null,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -226,22 +384,44 @@ class _PostCardState extends State<_PostCard> {
                   children: [
                     _buildAction(icon: AssetRes.icShare, label: post.shares),
                     _buildAction(icon: AssetRes.icComment, label: post.comments),
-                    GestureDetector(
-                      onTap: () => context.read<HomeProvider>().toggleLike(widget.index),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.accentCoral,
-                          borderRadius: .circular(25),
-                        ),
-                        padding: .symmetric(horizontal: 14, vertical: 14),
-                        child: Column(
-                          spacing: 6,
-                          children: [
-                            liked
-                                ? Icon(Icons.favorite_rounded, color: AppColors.white, size: 22)
-                                : SvgPicture.asset(AssetRes.icLike),
-                            Text(post.likes, style: AppTextStyles.actionCount),
-                          ],
+                    BounceTap(
+                      onTap: _onLikeTap,
+                      child: AnimatedScale(
+                        scale: _likePulse ? NumberConstant.actionPulseScale : 1,
+                        duration: const Duration(milliseconds: NumberConstant.actionPulseDurationMs),
+                        curve: Curves.easeOut,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.accentCoral,
+                            borderRadius: .circular(25),
+                          ),
+                          padding: .symmetric(horizontal: 14, vertical: 14),
+                          child: Column(
+                            spacing: 6,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: NumberConstant.pressScaleDurationMs),
+                                switchInCurve: Curves.easeOut,
+                                switchOutCurve: Curves.easeIn,
+                                transitionBuilder: (child, animation) => ScaleTransition(
+                                  scale: animation,
+                                  child: FadeTransition(opacity: animation, child: child),
+                                ),
+                                child: liked
+                                    ? Icon(
+                                        Icons.favorite_rounded,
+                                        key: const ValueKey('liked'),
+                                        color: AppColors.white,
+                                        size: 22,
+                                      )
+                                    : SvgPicture.asset(
+                                        AssetRes.icLike,
+                                        key: const ValueKey('unliked'),
+                                      ),
+                              ),
+                              Text(post.likes, style: AppTextStyles.actionCount),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -275,14 +455,19 @@ class _PostCardState extends State<_PostCard> {
       spacing: 6,
       children: List.generate(
         post.images.length,
-        (i) => Container(
-          width: i == page ? 30 : 7,
-          height: 5,
-          decoration: BoxDecoration(
-            color: i == page ? AppColors.white : AppColors.white50,
-            borderRadius: .circular(9),
-          ),
-        ),
+        (i) {
+          final active = i == page;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: NumberConstant.pageIndicatorDurationMs),
+            curve: Curves.easeOut,
+            width: active ? 30 : 7,
+            height: 5,
+            decoration: BoxDecoration(
+              color: active ? AppColors.white : AppColors.white50,
+              borderRadius: .circular(9),
+            ),
+          );
+        },
       ),
     );
   }

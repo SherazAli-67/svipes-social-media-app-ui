@@ -12,12 +12,12 @@ class MyApp extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: StringConst.appTitle,
       theme: ThemeData(
         brightness: .dark
       ),
-      home: HomeScreen()
+      builder: (ctx, child)=> child!,
     );
   }
 }

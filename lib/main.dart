@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:svipes_social_app/constants/string_const.dart';
-import 'package:svipes_social_app/presentation/screens/home_screen.dart';
+import 'package:svipes_social_app/core/app_colors.dart';
+import 'package:svipes_social_app/routing/router.dart';
 
 void main() {
   runApp(const MyApp());
@@ -9,16 +10,18 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: StringConst.appTitle,
       theme: ThemeData(
         brightness: .dark,
-        fontFamily: StringConst.appFontFamily
+        fontFamily: StringConst.appFontFamily,
+        scaffoldBackgroundColor: AppColors.black,
+        colorScheme: .dark(surface: AppColors.black),
       ),
-      builder: (ctx, child)=> child!,
+      routerConfig: router,
+      builder: (ctx, child) => child!,
     );
   }
 }

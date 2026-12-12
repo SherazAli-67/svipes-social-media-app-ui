@@ -16,6 +16,7 @@ class AppData {
     StoryModel(name: 'Samera', image: AssetRes.storySamera),
     StoryModel(name: 'Julien', image: AssetRes.storyJulien),
     StoryModel(name: 'Mariane', image: AssetRes.storyMariane),
+    StoryModel(name: 'Samera', image: AssetRes.storySamera),
   ];
 
   static const posts = <PostModel>[

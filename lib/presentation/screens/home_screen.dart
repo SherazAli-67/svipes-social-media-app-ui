@@ -65,17 +65,13 @@ class _HomeView extends StatelessWidget {
           children: [
             Row(
               mainAxisAlignment: .spaceBetween,
-              children: [
-                GestureDetector(
-                  onTap: () => context.go('${NamedRoutes.home.routeName}/${NamedRoutes.reels.routeName}'),
-                  child: Row(
+              children: [Row(
                     spacing: 4,
                     children: [
                       SvgPicture.asset(AssetRes.icLogo),
                       Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.white, size: 20),
                     ],
                   ),
-                ),
                 _buildNotificationPill(),
               ],
             ),
@@ -156,80 +152,83 @@ class _HomeView extends StatelessWidget {
     final post = provider.posts[index];
     final page = provider.carouselIndex(index);
 
-    return AspectRatio(
-      aspectRatio: NumberConstant.postAspectRatio,
-      child: ClipRRect(
-        borderRadius: .circular(NumberConstant.postBorderRadius),
-        child: Stack(
-          fit: .expand,
-          children: [
-            PageView.builder(
-              itemCount: post.images.length,
-              onPageChanged: (value) => context.read<HomeProvider>().setCarouselIndex(index, value),
-              itemBuilder: (_, imageIndex) => Image.asset(post.images[imageIndex], fit: .cover),
-            ),
-            Positioned(
-              top: 20,
-              left: 20,
-              right: 20,
-              child: Row(
-                mainAxisAlignment: .spaceBetween,
-                children: [
-                  Row(
-                    spacing: 14,
-                    children: [
-                      GradientAvatar(image: post.avatar, size: 46),
-                      Column(
-                        crossAxisAlignment: .start,
-                        spacing: 3,
-                        children: [
-                          Text(post.username, style: AppTextStyles.username),
-                          Text(post.timeAgo, style: AppTextStyles.meta),
-                        ],
-                      ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () => context.read<HomeProvider>().toggleSave(index),
-                    child: Padding(
-                      padding: .all(8),
-                      child: SvgPicture.asset(AssetRes.icSave),
-                    ),
-                  ),
-                ],
+    return GestureDetector(
+      onTap: () => context.go('${NamedRoutes.home.routeName}/${NamedRoutes.reels.routeName}'),
+      child: AspectRatio(
+        aspectRatio: NumberConstant.postAspectRatio,
+        child: ClipRRect(
+          borderRadius: .circular(NumberConstant.postBorderRadius),
+          child: Stack(
+            fit: .expand,
+            children: [
+              PageView.builder(
+                itemCount: post.images.length,
+                onPageChanged: (value) => context.read<HomeProvider>().setCarouselIndex(index, value),
+                itemBuilder: (_, imageIndex) => Image.asset(post.images[imageIndex], fit: .cover),
               ),
-            ),
-            Positioned(
-              right: 16,
-              bottom: 70,
-              child: Column(
-                spacing: NumberConstant.actionColumnSpacing,
-                children: [
-                  _buildAction(icon: AssetRes.icShare, label: post.shares),
-                  _buildAction(icon: AssetRes.icComment, label: post.comments),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.accentCoral,
-                      borderRadius: .circular(25),
-                    ),
-                    padding: .symmetric(horizontal: 14, vertical: 14),
-                    child: Column(
-                      spacing: 6,
+              Positioned(
+                top: 20,
+                left: 20,
+                right: 20,
+                child: Row(
+                  mainAxisAlignment: .spaceBetween,
+                  children: [
+                    Row(
+                      spacing: 14,
                       children: [
-                        SvgPicture.asset(AssetRes.icLike, colorFilter: .mode(AppColors.white, .srcIn)),
-                        Text(post.likes, style: AppTextStyles.actionCount),
+                        GradientAvatar(image: post.avatar, size: 46),
+                        Column(
+                          crossAxisAlignment: .start,
+                          spacing: 3,
+                          children: [
+                            Text(post.username, style: AppTextStyles.username),
+                            Text(post.timeAgo, style: AppTextStyles.meta),
+                          ],
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    GestureDetector(
+                      onTap: () => context.read<HomeProvider>().toggleSave(index),
+                      child: Padding(
+                        padding: .all(8),
+                        child: SvgPicture.asset(AssetRes.icSave),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 36,
-              bottom: 24,
-              child: _buildPageIndicator(post, page),
-            ),
-          ],
+              Positioned(
+                right: 16,
+                bottom: 70,
+                child: Column(
+                  spacing: NumberConstant.actionColumnSpacing,
+                  children: [
+                    _buildAction(icon: AssetRes.icShare, label: post.shares),
+                    _buildAction(icon: AssetRes.icComment, label: post.comments),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.accentCoral,
+                        borderRadius: .circular(25),
+                      ),
+                      padding: .symmetric(horizontal: 14, vertical: 14),
+                      child: Column(
+                        spacing: 6,
+                        children: [
+                          SvgPicture.asset(AssetRes.icLike, colorFilter: .mode(AppColors.white, .srcIn)),
+                          Text(post.likes, style: AppTextStyles.actionCount),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 36,
+                bottom: 24,
+                child: _buildPageIndicator(post, page),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -9,6 +9,7 @@ import 'package:svipes_social_app/core/app_textstyles.dart';
 import 'package:svipes_social_app/core/asset_res.dart';
 import 'package:svipes_social_app/core/models/reel_model.dart';
 import 'package:svipes_social_app/presentation/providers/reels_provider.dart';
+import 'package:video_player/video_player.dart';
 
 class ReelsScreen extends StatelessWidget {
   const ReelsScreen({super.key});
@@ -35,16 +36,128 @@ class _ReelsView extends StatelessWidget {
         scrollDirection: .vertical,
         itemCount: provider.reels.length,
         onPageChanged: (index) => context.read<ReelsProvider>().setCurrentIndex(index),
-        itemBuilder: (context, index) => _buildReelPage(context, provider.reels[index], index),
+        itemBuilder: (context, index) => _ReelPage(
+          reel: provider.reels[index],
+          index: index,
+          isActive: provider.currentIndex == index,
+        ),
       ),
     );
   }
+}
 
-  Widget _buildReelPage(BuildContext context, ReelModel reel, int index) {
+class _ReelPage extends StatefulWidget {
+  final ReelModel reel;
+  final int index;
+  final bool isActive;
+
+  const _ReelPage({
+    required this.reel,
+    required this.index,
+    required this.isActive,
+  });
+
+  @override
+  State<_ReelPage> createState() => _ReelPageState();
+}
+
+class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixin {
+  late final VideoPlayerController _controller;
+  late final AnimationController _iconController;
+  late final Animation<double> _iconScale;
+  late final Animation<double> _iconOpacity;
+  bool _initialized = false;
+  bool _hasError = false;
+  bool _isPlaying = false;
+  bool _showPlayPauseIcon = false;
+  IconData _playPauseIcon = Icons.play_arrow_rounded;
+
+  @override
+  void initState() {
+    super.initState();
+    _iconController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500))
+      ..addStatusListener((status) {
+        if (status == .completed && mounted) setState(() => _showPlayPauseIcon = false);
+      });
+    _iconScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.6, end: 1.15), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.15, end: 1.0), weight: 60),
+    ]).animate(CurvedAnimation(parent: _iconController, curve: Curves.easeOut));
+    _iconOpacity = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 25),
+      TweenSequenceItem(tween: ConstantTween(1.0), weight: 35),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 40),
+    ]).animate(_iconController);
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.reel.media))
+      ..setLooping(true)
+      ..initialize().then((_) {
+        if (!mounted) return;
+        setState(() {
+          _initialized = true;
+          _isPlaying = widget.isActive;
+        });
+        if (widget.isActive) _controller.play();
+      }).catchError((_) {
+        if (!mounted) return;
+        setState(() => _hasError = true);
+      });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReelPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_initialized) return;
+    if (widget.isActive && !oldWidget.isActive) {
+      _controller.play();
+      setState(() {
+        _isPlaying = true;
+        _showPlayPauseIcon = false;
+      });
+    } else if (!widget.isActive && oldWidget.isActive) {
+      _controller.pause();
+      _controller.seekTo(Duration.zero);
+      setState(() {
+        _isPlaying = false;
+        _showPlayPauseIcon = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _iconController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _togglePlayPause() {
+    if (!_initialized || _hasError) return;
+    if (_controller.value.isPlaying) {
+      _controller.pause();
+      _playPauseIcon = Icons.pause_rounded;
+      _isPlaying = false;
+    } else {
+      _controller.play();
+      _playPauseIcon = Icons.play_arrow_rounded;
+      _isPlaying = true;
+    }
+    setState(() => _showPlayPauseIcon = true);
+    _iconController.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Stack(
       fit: .expand,
       children: [
-        Image.asset(reel.media, fit: .cover),
+        _buildVideoLayer(),
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: .opaque,
+            onTap: _togglePlayPause,
+            child: Center(child: _buildPlayPauseOverlay()),
+          ),
+        ),
         SafeArea(
           child: Column(
             children: [
@@ -68,8 +181,8 @@ class _ReelsView extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: .end,
                   children: [
-                    Expanded(child: _buildReelInfo(context, reel, index)),
-                    _buildActionColumn(context, reel, index),
+                    Expanded(child: _buildReelInfo(context)),
+                    _buildActionColumn(context),
                   ],
                 ),
               ),
@@ -80,9 +193,56 @@ class _ReelsView extends StatelessWidget {
     );
   }
 
-  Widget _buildReelInfo(BuildContext context, ReelModel reel, int index) {
-    final isFollowing = context.watch<ReelsProvider>().isFollowing(index);
+  Widget _buildPlayPauseOverlay() {
+    if (_showPlayPauseIcon) {
+      return FadeTransition(
+        opacity: _iconOpacity,
+        child: ScaleTransition(
+          scale: _iconScale,
+          child: Container(
+            decoration: BoxDecoration(color: AppColors.black.withValues(alpha: 0.45), shape: .circle),
+            padding: .all(18),
+            child: Icon(_playPauseIcon, color: AppColors.white, size: 48),
+          ),
+        ),
+      );
+    }
+    if (!_isPlaying && _initialized) {
+      return Container(
+        decoration: BoxDecoration(color: AppColors.black.withValues(alpha: 0.35), shape: .circle),
+        padding: .all(18),
+        child: Icon(Icons.play_arrow_rounded, color: AppColors.white, size: 48),
+      );
+    }
+    return const SizedBox.shrink();
+  }
 
+  Widget _buildVideoLayer() {
+    if (_hasError) {
+      return ColoredBox(
+        color: AppColors.black,
+        child: Center(child: Icon(Icons.error_outline, color: AppColors.white80, size: 40)),
+      );
+    }
+    if (!_initialized) {
+      return ColoredBox(
+        color: AppColors.black,
+        child: Center(child: CircularProgressIndicator(color: AppColors.white)),
+      );
+    }
+    return SizedBox.expand(
+      child: FittedBox(
+        fit: .cover,
+        child: SizedBox(
+          width: _controller.value.size.width,
+          height: _controller.value.size.height,
+          child: VideoPlayer(_controller),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReelInfo(BuildContext context) {
     return Column(
       crossAxisAlignment: .start,
       spacing: 10,
@@ -98,49 +258,46 @@ class _ReelsView extends StatelessWidget {
             spacing: 6,
             children: [
               SvgPicture.asset(AssetRes.icOrderShop),
-              Text(reel.orderLabel, style: AppTextStyles.orderChip),
+              Text(widget.reel.orderLabel, style: AppTextStyles.orderChip),
             ],
           ),
         ),
         Row(
           spacing: 8,
           children: [
-            Text(reel.username, style: AppTextStyles.reelUsername),
+            Text(widget.reel.username, style: AppTextStyles.reelUsername),
             Container(
               width: 4,
               height: 4,
               decoration: BoxDecoration(color: AppColors.white, shape: .circle),
             ),
             GestureDetector(
-              onTap: () => context.read<ReelsProvider>().toggleFollow(index),
-              child: Text(
-                isFollowing ? StringConst.follow : StringConst.follow,
-                style: AppTextStyles.follow,
-              ),
+              onTap: () => context.read<ReelsProvider>().toggleFollow(widget.index),
+              child: Text(StringConst.follow, style: AppTextStyles.follow),
             ),
           ],
         ),
-        Text(reel.caption, style: AppTextStyles.reelCaption),
+        Text(widget.reel.caption, style: AppTextStyles.reelCaption),
         Row(
           spacing: 8,
           children: [
             SvgPicture.asset(AssetRes.icMusic),
-            Flexible(child: Text(reel.musicTitle, style: AppTextStyles.music, overflow: .ellipsis)),
+            Flexible(child: Text(widget.reel.musicTitle, style: AppTextStyles.music, overflow: .ellipsis)),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildActionColumn(BuildContext context, ReelModel reel, int index) {
+  Widget _buildActionColumn(BuildContext context) {
     return Column(
       spacing: NumberConstant.actionColumnSpacing,
       children: [
         ClipOval(
-          child: Image.asset(reel.avatar, width: 44, height: 44, fit: .cover),
+          child: Image.asset(widget.reel.avatar, width: 44, height: 44, fit: .cover),
         ),
         GestureDetector(
-          onTap: () => context.read<ReelsProvider>().toggleLike(index),
+          onTap: () => context.read<ReelsProvider>().toggleLike(widget.index),
           child: Column(
             spacing: 4,
             children: [
@@ -148,7 +305,7 @@ class _ReelsView extends StatelessWidget {
                 padding: .all(4),
                 child: SvgPicture.asset(AssetRes.icReelLike),
               ),
-              Text(reel.likes, style: AppTextStyles.actionCount),
+              Text(widget.reel.likes, style: AppTextStyles.actionCount),
             ],
           ),
         ),
@@ -159,7 +316,7 @@ class _ReelsView extends StatelessWidget {
               padding: .all(4),
               child: SvgPicture.asset(AssetRes.icReelComment),
             ),
-            Text(reel.comments, style: AppTextStyles.actionCount),
+            Text(widget.reel.comments, style: AppTextStyles.actionCount),
           ],
         ),
         GestureDetector(

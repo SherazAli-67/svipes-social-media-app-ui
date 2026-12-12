@@ -15,7 +15,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: StringConst.appTitle,
       theme: ThemeData(
-        brightness: .dark
+        brightness: .dark,
+        fontFamily: StringConst.appFontFamily
       ),
       builder: (ctx, child)=> child!,
     );

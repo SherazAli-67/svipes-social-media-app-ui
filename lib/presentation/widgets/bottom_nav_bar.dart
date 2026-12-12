@@ -22,7 +22,7 @@ class BottomNavBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.black,
-        border: .only(top: BorderSide(color: AppColors.tabBorder, width: 0.3)),
+        border: Border(top: BorderSide(color: AppColors.tabBorder, width: 0.3)),
       ),
       child: SafeArea(
         top: false,

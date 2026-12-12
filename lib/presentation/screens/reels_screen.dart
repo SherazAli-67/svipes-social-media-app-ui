@@ -9,6 +9,7 @@ import 'package:svipes_social_app/core/app_textstyles.dart';
 import 'package:svipes_social_app/core/asset_res.dart';
 import 'package:svipes_social_app/core/models/reel_model.dart';
 import 'package:svipes_social_app/presentation/providers/reels_provider.dart';
+import 'package:svipes_social_app/presentation/widgets/double_tap_heart_overlay.dart';
 import 'package:video_player/video_player.dart';
 
 class ReelsScreen extends StatelessWidget {
@@ -66,6 +67,7 @@ class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixi
   late final AnimationController _iconController;
   late final Animation<double> _iconScale;
   late final Animation<double> _iconOpacity;
+  final GlobalKey<DoubleTapHeartOverlayState> _heartKey = GlobalKey();
   bool _initialized = false;
   bool _hasError = false;
   bool _isPlaying = false;
@@ -145,6 +147,11 @@ class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixi
     _iconController.forward(from: 0);
   }
 
+  void _onDoubleTapLike() {
+    context.read<ReelsProvider>().likeIfNeeded(widget.index);
+    _heartKey.currentState?.play();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -155,9 +162,11 @@ class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixi
           child: GestureDetector(
             behavior: .opaque,
             onTap: _togglePlayPause,
+            onDoubleTap: _onDoubleTapLike,
             child: Center(child: _buildPlayPauseOverlay()),
           ),
         ),
+        DoubleTapHeartOverlay(key: _heartKey),
         SafeArea(
           child: Column(
             children: [
@@ -290,6 +299,8 @@ class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixi
   }
 
   Widget _buildActionColumn(BuildContext context) {
+    final liked = context.watch<ReelsProvider>().isLiked(widget.index);
+
     return Column(
       spacing: NumberConstant.actionColumnSpacing,
       children: [
@@ -303,7 +314,9 @@ class _ReelPageState extends State<_ReelPage> with SingleTickerProviderStateMixi
             children: [
               Padding(
                 padding: .all(4),
-                child: SvgPicture.asset(AssetRes.icReelLike),
+                child: liked
+                    ? Icon(Icons.favorite_rounded, color: AppColors.accentCoral, size: 28)
+                    : SvgPicture.asset(AssetRes.icReelLike),
               ),
               Text(widget.reel.likes, style: AppTextStyles.actionCount),
             ],

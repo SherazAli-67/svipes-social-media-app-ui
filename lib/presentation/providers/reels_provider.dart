@@ -25,6 +25,12 @@ class ReelsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void likeIfNeeded(int index) {
+    if (isLiked(index)) return;
+    _liked[index] = true;
+    notifyListeners();
+  }
+
   void toggleFollow(int index) {
     _following[index] = !isFollowing(index);
     notifyListeners();

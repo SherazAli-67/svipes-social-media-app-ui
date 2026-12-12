@@ -10,6 +10,7 @@ import 'package:svipes_social_app/core/asset_res.dart';
 import 'package:svipes_social_app/core/models/post_model.dart';
 import 'package:svipes_social_app/core/models/story_model.dart';
 import 'package:svipes_social_app/presentation/providers/home_provider.dart';
+import 'package:svipes_social_app/presentation/widgets/double_tap_heart_overlay.dart';
 import 'package:svipes_social_app/presentation/widgets/gradient_avatar.dart';
 import 'package:svipes_social_app/routing/router.dart';
 
@@ -40,7 +41,7 @@ class _HomeView extends StatelessWidget {
               padding: .fromLTRB(NumberConstant.horizontalPadding, NumberConstant.feedSpacing, NumberConstant.horizontalPadding, 24),
               itemCount: context.watch<HomeProvider>().posts.length,
               separatorBuilder: (_, _) => const SizedBox(height: NumberConstant.feedSpacing),
-              itemBuilder: (context, index) => _buildPostCard(context, index),
+              itemBuilder: (context, index) => _PostCard(index: index),
             ),
           ),
         ],
@@ -52,8 +53,8 @@ class _HomeView extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        // color: AppColors.headerBg,
-        // borderRadius: .vertical(bottom: Radius.circular(NumberConstant.headerBottomRadius)),
+        color: AppColors.headerBg,
+        borderRadius: .vertical(bottom: Radius.circular(NumberConstant.headerBottomRadius)),
       ),
       child: Padding(
         padding: .fromLTRB(NumberConstant.horizontalPadding, 12+52, NumberConstant.horizontalPadding, 16),
@@ -64,6 +65,7 @@ class _HomeView extends StatelessWidget {
               mainAxisAlignment: .spaceBetween,
               children: [
                 //icLogo
+                SvgPicture.asset(AssetRes.icLogo),
                 _buildNotificationPill(),
               ],
             ),
@@ -77,26 +79,26 @@ class _HomeView extends StatelessWidget {
   Widget _buildNotificationPill() {
     return Container(
       decoration: BoxDecoration(
-        // color: AppColors.white0F,
-        // borderRadius: .circular(26),
+        color: AppColors.white0F,
+        borderRadius: .circular(26),
       ),
       padding: .symmetric(horizontal: 6, vertical: 4),
       child: Row(
         mainAxisSize: .min,
         children: [
           Padding(
-            padding: .symmetric(horizontal: 14, vertical: 10),
-            //icNotification
-            child: const SizedBox()
+              padding: .symmetric(horizontal: 14, vertical: 10),
+              //icNotification
+              child: SvgPicture.asset(AssetRes.icNotification)
           ),
           Container(
-            decoration: BoxDecoration(
-              // color: AppColors.white,
-              borderRadius: .circular(26),
-            ),
-            padding: .symmetric(horizontal: 18, vertical: 10),
-            //icMessage
-            child: const SizedBox()
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: .circular(26),
+              ),
+              padding: .symmetric(horizontal: 18, vertical: 10),
+              //icMessage
+              child: SvgPicture.asset(AssetRes.icMessage)
           ),
         ],
       ),
@@ -121,48 +123,70 @@ class _HomeView extends StatelessWidget {
       children: [
         story.isAddStory
             ? Container(
-                decoration: BoxDecoration(
-                  shape: .circle,
-                  // border: .all(color: AppColors.white33, width: NumberConstant.storyBorderWidth),
-                ),
-                padding: .all(7),
-                child: Container(
-                  decoration: BoxDecoration(
-                    // color: AppColors.white1A,
-                    // shape: .circle,
-                  ),
-                  padding: .symmetric(horizontal: 18, vertical: 18),
-                  //icAdd
-                ),
-              )
-            : //GradientAvatar, story.image!,size 64
-        const SizedBox(),
+          decoration: BoxDecoration(
+            shape: .circle,
+            border: .all(color: AppColors.white33, width: NumberConstant.storyBorderWidth),
+          ),
+          padding: .all(7),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.white1A,
+              shape: .circle,
+            ),
+            padding: .symmetric(horizontal: 18, vertical: 18),
+            child: SvgPicture.asset(AssetRes.icAdd),
+            //icAdd
+          ),
+        )
+            : GradientAvatar(image: story.image!, size: 64),
         //story.name
-        Text('', style: AppTextStyles.storyLabel),
+        Text(story.name, style: AppTextStyles.storyLabel),
       ],
     );
   }
 
-  Widget _buildPostCard(BuildContext context, int index) {
+}
+
+class _PostCard extends StatefulWidget {
+  final int index;
+
+  const _PostCard({required this.index});
+
+  @override
+  State<_PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<_PostCard> {
+  final GlobalKey<DoubleTapHeartOverlayState> _heartKey = GlobalKey();
+
+  void _onDoubleTap() {
+    context.read<HomeProvider>().likeIfNeeded(widget.index);
+    _heartKey.currentState?.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final provider = context.watch<HomeProvider>();
-    final post = provider.posts[index];
-    final page = provider.carouselIndex(index);
+    final post = provider.posts[widget.index];
+    final page = provider.carouselIndex(widget.index);
+    final liked = provider.isLiked(widget.index);
 
     return GestureDetector(
       onTap: () => context.go('${NamedRoutes.home.routeName}/${NamedRoutes.reels.routeName}'),
+      onDoubleTap: _onDoubleTap,
       child: AspectRatio(
         aspectRatio: NumberConstant.postAspectRatio,
         child: ClipRRect(
-          // borderRadius: .circular(NumberConstant.postBorderRadius),
+          borderRadius: .circular(NumberConstant.postBorderRadius),
           child: Stack(
             fit: .expand,
             children: [
               PageView.builder(
                 itemCount: post.images.length,
-                onPageChanged: (value) => context.read<HomeProvider>().setCarouselIndex(index, value),
-                //post.images[imageIndex], fit.cover
-                itemBuilder: (_, imageIndex) => const SizedBox(   )
+                onPageChanged: (value) => context.read<HomeProvider>().setCarouselIndex(widget.index, value),
+                itemBuilder: (_, imageIndex) => Image.asset(post.images[imageIndex], fit: .cover),
               ),
+              DoubleTapHeartOverlay(key: _heartKey),
               Positioned(
                 top: 20,
                 left: 20,
@@ -173,26 +197,22 @@ class _HomeView extends StatelessWidget {
                     Row(
                       spacing: 14,
                       children: [
-                        //GradientAvatar: post.avatar, size: 46
-                        const SizedBox(),
+                        GradientAvatar(image: post.avatar, size: 46),
                         Column(
                           crossAxisAlignment: .start,
                           spacing: 3,
                           children: [
-                            //post.username
-                            Text('', style: AppTextStyles.username),
-                            //post.timeAgo
-                            Text('', style: AppTextStyles.meta),
+                            Text(post.username, style: AppTextStyles.username),
+                            Text(post.timeAgo, style: AppTextStyles.meta),
                           ],
                         ),
                       ],
                     ),
                     GestureDetector(
-                      onTap: () => context.read<HomeProvider>().toggleSave(index),
+                      onTap: () => context.read<HomeProvider>().toggleSave(widget.index),
                       child: Padding(
                         padding: .all(8),
-                        //icSave
-                        child: const SizedBox()
+                        child: SvgPicture.asset(AssetRes.icSave),
                       ),
                     ),
                   ],
@@ -204,21 +224,25 @@ class _HomeView extends StatelessWidget {
                 child: Column(
                   spacing: NumberConstant.actionColumnSpacing,
                   children: [
-                    // _buildAction(icon: AssetRes.icShare, label: post.shares),
-                    // _buildAction(icon: AssetRes.icComment, label: post.comments),
-                    Container(
-                      decoration: BoxDecoration(
-                        // color: AppColors.accentCoral,
-                        // borderRadius: .circular(25),
-                      ),
-                      padding: .symmetric(horizontal: 14, vertical: 14),
-                      child: Column(
-                        spacing: 6,
-                        children: [
-                          //icLike
-                          //post.likes
-                          Text('', style: AppTextStyles.actionCount),
-                        ],
+                    _buildAction(icon: AssetRes.icShare, label: post.shares),
+                    _buildAction(icon: AssetRes.icComment, label: post.comments),
+                    GestureDetector(
+                      onTap: () => context.read<HomeProvider>().toggleLike(widget.index),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.accentCoral,
+                          borderRadius: .circular(25),
+                        ),
+                        padding: .symmetric(horizontal: 14, vertical: 14),
+                        child: Column(
+                          spacing: 6,
+                          children: [
+                            liked
+                                ? Icon(Icons.favorite_rounded, color: AppColors.white, size: 22)
+                                : SvgPicture.asset(AssetRes.icLike),
+                            Text(post.likes, style: AppTextStyles.actionCount),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -227,8 +251,7 @@ class _HomeView extends StatelessWidget {
               Positioned(
                 left: 36,
                 bottom: 24,
-                child: SizedBox(),
-                // child: _buildPageIndicator(post, page),
+                child: _buildPageIndicator(post, page),
               ),
             ],
           ),

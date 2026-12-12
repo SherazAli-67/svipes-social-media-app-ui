@@ -7,8 +7,8 @@ import 'package:svipes_social_app/core/models/story_model.dart';
 class AppData {
   static const reelsUrl = <String>[
     'https://videos.pexels.com/video-files/28314808/12358038_2160_3840_30fps.mp4',
-    'https://videos.pexels.com/video-files/36244117/15370450_1080_1920_24fps.mp4',
     'https://videos.pexels.com/video-files/40581530/17341330_2160_3840_30fps.mp4',
+    'https://videos.pexels.com/video-files/36244117/15370450_1080_1920_24fps.mp4',
   ];
 
   static const stories = <StoryModel>[
